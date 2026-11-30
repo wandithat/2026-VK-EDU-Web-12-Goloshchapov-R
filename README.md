@@ -213,3 +213,95 @@ docker compose exec web python manage.py migrate --check
 # Проверка Django
 docker compose exec web python manage.py check
 ```
+
+
+## ДЗ6 — Gunicorn, WSGI и Nginx
+
+### Запуск
+
+Для запуска проекта с конфигурацией ДЗ6:
+
+```bash
+docker compose up --build -d
+```
+
+Основные адреса:
+
+- Django через Gunicorn (2 workers): `http://localhost:8000`
+- Nginx (основной вход в приложение): `http://localhost/`
+- Статический файл через Nginx: `http://localhost/sample.html`
+- Независимое WSGI-приложение (без Django): `http://localhost:8081/`
+- Проверка GET-параметров WSGI: `http://localhost:8081/?name=Roman&course=web`
+- Nginx proxy к WSGI: `http://localhost/bench/dynamic?name=Roman`
+- Кэшируемый endpoint: `http://localhost/bench/cache`
+
+POST-параметры standalone WSGI можно проверить командой:
+
+```bash
+curl -X POST -d 'name=Roman&task=6' http://localhost:8081/
+```
+
+Проверить отдачу статики Nginx:
+
+```bash
+curl -I http://localhost/sample.html
+```
+
+Проверить proxy cache (при первом запросе может быть MISS или EXPIRED, при повторном — HIT):
+
+```bash
+curl -i http://localhost/bench/cache
+curl -i http://localhost/bench/cache
+```
+
+### Apache Benchmark
+
+Для тестирования используется Apache Benchmark (`ab`). В Ubuntu утилита устанавливается командой:
+
+```bash
+sudo apt install apache2-utils
+```
+
+Тесты выполняются с 1000 запросами и concurrency 10:
+
+```bash
+# 1. Static file via Nginx
+ab -n 1000 -c 10 http://localhost/sample.html
+
+# 2. Static file via standalone Gunicorn
+ab -n 1000 -c 10 http://localhost:8081/static-sample
+
+# 3. Dynamic response directly through Gunicorn
+ab -n 1000 -c 10 http://localhost:8081/
+
+# 4. Dynamic response through Nginx proxy
+ab -n 1000 -c 10 http://localhost/bench/dynamic
+
+# 5. Dynamic response through Nginx proxy_cache
+ab -n 1000 -c 10 http://localhost/bench/cache
+```
+
+Результаты тестов сохраняются в папке `results/`.
+
+### Результаты тестирования
+
+| Тест | Requests/sec | Time per request (ms) | Failed requests |
+|---|---:|---:|---:|
+| Nginx — Static | 5984.91 | 1.671 | 0 |
+| Gunicorn — Static | 3046.54 | 3.282 | 0 |
+| Gunicorn — Dynamic | 2946.25 | 3.394 | 0 |
+| Nginx Proxy — Dynamic | 2697.72 | 3.707 | 0 |
+| Nginx Proxy + Cache | 5388.74 | 1.856 | 0 |
+
+### Анализ
+
+Nginx показал примерно в 1,96 раза более высокую пропускную способность при отдаче статического файла по сравнению с Gunicorn. Проксирование динамических запросов через Nginx добавило небольшие накладные расходы относительно прямого обращения к standalone WSGI через Gunicorn.
+
+Использование `proxy_cache` повысило пропускную способность примерно в 2 раза по сравнению с проксированием без кэширования. Во всех пяти тестах выполнено по 1000 запросов без ошибок.
+
+### Конфигурация ДЗ6
+
+- `gunicorn.conf.py` — конфигурация запуска Django WSGI с двумя воркерами;
+- `benchmark_wsgi.py` — standalone WSGI-приложение, обрабатывающее GET и POST параметры;
+- `nginx/nginx.conf` — настройка статических файлов, uploads, gzip, browser cache, upstream, proxy и `proxy_cache`;
+- `results/` — результаты тестирования Apache Benchmark.
