@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',
+
     'core.apps.CoreConfig',
     'questions',
 ]
@@ -88,6 +90,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.sidebar_data',
             ],
         },
     },
@@ -175,7 +178,57 @@ if DEBUG:
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Redis: отдельные базы для кэша, брокера, расписания и результатов задач.
+REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')
+REDIS_PORT = int(os.environ.get('REDIS_PORT', '6379'))
+REDIS_CACHE_DB = int(os.environ.get('REDIS_CACHE_DB', '1'))
+REDIS_BROKER_DB = int(os.environ.get('REDIS_BROKER_DB', '2'))
+REDIS_BEAT_DB = int(os.environ.get('REDIS_BEAT_DB', '3'))
+REDIS_RESULT_DB = int(os.environ.get('REDIS_RESULT_DB', '4'))
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}',
+        'OPTIONS': {'CLIENT_CLASS': 'django_redis.client.DefaultClient'},
+        'TIMEOUT': 60 * 10,
+    }
+}
+
+CELERY_BROKER_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BROKER_DB}'
+CELERY_RESULT_BACKEND = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_RESULT_DB}'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULER = 'redbeat.RedBeatScheduler'
+CELERY_REDBEAT_REDIS_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BEAT_DB}'
+CELERY_BEAT_SCHEDULE = {
+    'refresh-popular-tags-every-15-minutes': {
+        'task': 'questions.tasks.refresh_popular_tags',
+        'schedule': 15 * 60,
+    },
+    'refresh-best-members-every-15-minutes': {
+        'task': 'questions.tasks.refresh_best_members',
+        'schedule': 15 * 60,
+    },
+}
+
+# Centrifugo
+CENTRIFUGO_URL = os.environ.get('CENTRIFUGO_URL', 'http://localhost:8001/api')
+CENTRIFUGO_WS_URL = os.environ.get('CENTRIFUGO_WS_URL', 'ws://localhost:8001/connection/websocket')
+CENTRIFUGO_API_KEY = os.environ.get('CENTRIFUGO_API_KEY', 'local-centrifugo-api-key')
+CENTRIFUGO_TOKEN_SECRET = os.environ.get('CENTRIFUGO_TOKEN_SECRET', 'local-centrifugo-token-secret-change-me')
+CENTRIFUGO_TOKEN_TTL = int(os.environ.get('CENTRIFUGO_TOKEN_TTL', '3600'))
+PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', 'http://localhost:8000').rstrip('/')
+
+# SMTP через Maildev в Docker. Письма доступны в веб-интерфейсе Maildev.
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '1025'))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False').lower() in ('true', '1', 'yes')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'AskRoman <noreply@askroman.local>')
+
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'index'

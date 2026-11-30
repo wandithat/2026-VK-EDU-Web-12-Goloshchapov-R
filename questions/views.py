@@ -1,10 +1,12 @@
-from math import ceil
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.conf import settings
 from django.db.models import Case, IntegerField, Sum, Value, When
 from django.http import JsonResponse
+from django.views.decorators.http import require_GET
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST, require_http_methods
 
@@ -99,10 +101,12 @@ def add_answer(request, question_id):
     form = AnswerForm(request.POST)
     if form.is_valid():
         answer = form.save(question=question_obj, author=request.user)
-        answer_position = Answer.objects.filter(question=question_obj).count()
-        page_number = ceil(answer_position / 5)
+        from .tasks import email_question_author, publish_new_answer
+        transaction.on_commit(lambda: email_question_author.delay(answer.pk))
+        transaction.on_commit(lambda: publish_new_answer.delay(answer.pk))
         messages.success(request, 'Ответ добавлен.')
-        return redirect(f'{question_obj.get_absolute_url()}?page={page_number}#answer-{answer.pk}')
+        # Keep the submitter on page 1; realtime handles the current-page notification.
+        return redirect(question_obj.get_absolute_url())
     return _question_page(request, question_obj, form)
 
 
@@ -177,6 +181,57 @@ def mark_correct(request, question_id):
     form = CorrectAnswerForm(request.POST, question=question_obj)
     if not form.is_valid():
         return JsonResponse({'error': form.errors.as_text()}, status=400)
-    with transaction.atomic():
-        answer = form.save()
+    try:
+        with transaction.atomic():
+            answer = form.save()
+    except Exception as exc:
+        # The partial unique constraint remains the final safeguard against two correct answers.
+        from django.db import IntegrityError
+        if isinstance(exc, IntegrityError):
+            return JsonResponse({'error': 'Не удалось изменить правильный ответ. Обновите страницу и попробуйте снова.'}, status=409)
+        raise
     return JsonResponse({'answer_id': answer.pk, 'is_correct': True})
+
+
+@require_GET
+def search_suggestions(request):
+    query_text = request.GET.get('q', '').strip()
+    if len(query_text) < 2:
+        return JsonResponse({'results': []})
+
+    vector = (
+        SearchVector('title', weight='A', config='russian')
+        + SearchVector('text', weight='B', config='russian')
+    )
+    query = SearchQuery(query_text, config='russian', search_type='websearch')
+    matches = (
+        Question.objects
+        .annotate(search=vector, rank=SearchRank(vector, query))
+        .filter(search=query)
+        .order_by('-rank', '-created_at')[:8]
+    )
+    return JsonResponse({
+        'results': [
+            {
+                'title': item.title,
+                'url': item.get_absolute_url(),
+                'excerpt': item.text[:160],
+            }
+            for item in matches
+        ]
+    })
+
+
+@require_GET
+def centrifugo_token(request):
+    import jwt
+    from datetime import datetime, timedelta, timezone as datetime_timezone
+
+    subject = str(request.user.pk) if request.user.is_authenticated else 'anonymous'
+    expires_at = datetime.now(datetime_timezone.utc) + timedelta(seconds=settings.CENTRIFUGO_TOKEN_TTL)
+    token = jwt.encode(
+        {'sub': subject, 'exp': expires_at},
+        settings.CENTRIFUGO_TOKEN_SECRET,
+        algorithm='HS256',
+    )
+    return JsonResponse({'token': token, 'url': settings.CENTRIFUGO_WS_URL})

@@ -76,13 +76,20 @@
             }
 
             if (correctForm) {
-                const badge = document.createElement('span');
-                badge.className = 'badge bg-success align-self-start';
-                badge.textContent = 'Правильный ответ';
-                form.replaceWith(badge);
-                document.querySelectorAll('[data-correct-answer]').forEach(function (otherForm) {
-                    otherForm.remove();
+                // Reconcile all answer cards with the server-confirmed single correct answer.
+                document.querySelectorAll('.answer-card').forEach(function (card) {
+                    card.querySelectorAll('.badge.bg-success').forEach(function (badge) {
+                        if (badge.textContent.trim() === 'Правильный ответ') badge.remove();
+                    });
+                    card.querySelectorAll('[data-correct-answer]').forEach(function (otherForm) { otherForm.remove(); });
                 });
+                const selectedCard = document.getElementById('answer-' + data.answer_id);
+                if (selectedCard) {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-success align-self-start';
+                    badge.textContent = 'Правильный ответ';
+                    selectedCard.querySelector('.answer-text').insertAdjacentElement('afterend', badge);
+                }
             }
         } catch (error) {
             const checkbox = form.querySelector('[data-submit-on-change]');

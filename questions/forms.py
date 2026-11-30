@@ -96,8 +96,12 @@ class CorrectAnswerForm(forms.Form):
         return answer_id
 
     def save(self):
-        answer = Answer.objects.get(pk=self.cleaned_data['answer_id'], question=self.question)
-        Answer.objects.filter(question=self.question).update(is_correct=False)
-        answer.is_correct = True
-        answer.save(update_fields=['is_correct'])
+        # Lock the question row to serialize concurrent attempts to select a correct answer.
+        from django.db import transaction
+        with transaction.atomic():
+            Question.objects.select_for_update().get(pk=self.question.pk)
+            answer = Answer.objects.get(pk=self.cleaned_data['answer_id'], question=self.question)
+            Answer.objects.filter(question=self.question).update(is_correct=False)
+            answer.is_correct = True
+            answer.save(update_fields=['is_correct'])
         return answer

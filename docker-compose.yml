@@ -12,6 +12,18 @@ services:
       timeout: 5s
       retries: 20
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   web:
     build: .
     restart: unless-stopped
@@ -20,17 +32,82 @@ services:
       - .env.docker
     environment:
       DB_HOST: db
+      REDIS_HOST: redis
+      EMAIL_HOST: maildev
+      CENTRIFUGO_URL: http://centrifugo:8000/api
+      CENTRIFUGO_WS_URL: ws://localhost:8001/connection/websocket
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      centrifugo:
+        condition: service_started
+      maildev:
+        condition: service_started
     ports:
       - '8000:8000'
     volumes:
       - .:/app
       - media_data:/app/media
 
+  celery:
+    build: .
+    restart: unless-stopped
+    command: ['celery', '-A', 'AskRoman', 'worker', '-l', 'info']
+    env_file:
+      - .env.docker
+    environment:
+      DB_HOST: db
+      REDIS_HOST: redis
+      EMAIL_HOST: maildev
+      CENTRIFUGO_URL: http://centrifugo:8000/api
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      centrifugo:
+        condition: service_started
+      maildev:
+        condition: service_started
+    volumes:
+      - .:/app
+      - media_data:/app/media
+
+  celerybeat:
+    build: .
+    restart: unless-stopped
+    command: ['celery', '-A', 'AskRoman', 'beat', '-l', 'info', '-S', 'redbeat.RedBeatScheduler']
+    env_file:
+      - .env.docker
+    environment:
+      REDIS_HOST: redis
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6
+    restart: unless-stopped
+    command: ['centrifugo', '-c', '/centrifugo/config.json']
+    volumes:
+      - ./centrifugo/config.json:/centrifugo/config.json:ro
+    ports:
+      - '8001:8000'
+
+  maildev:
+    image: maildev/maildev:2.2.1
+    restart: unless-stopped
+    ports:
+      - '1080:1080'
+      - '1025:1025'
+
 volumes:
   postgres_data:
+  redis_data:
   media_data:
 
 networks:

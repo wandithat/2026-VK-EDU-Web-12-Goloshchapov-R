@@ -50,3 +50,64 @@
     height: 80px;
     flex-shrink: 0;
 }
+
+/* Правая колонка: компактные внутренние отступы и плотное заполнение. */
+.sidebar-card { padding: 0.85rem; min-width: 0; }
+.sidebar-tag {
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.38rem 0.62rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.sidebar-avatar {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    object-fit: cover;
+}
+.sidebar-avatar-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #e9ecef;
+    color: #495057;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.search-suggestions {
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: 1050;
+    max-height: 360px;
+    overflow-y: auto;
+    box-shadow: 0 0.35rem 0.9rem rgba(0, 0, 0, 0.12);
+}
+.search-suggestion-title { font-weight: 600; }
+.search-suggestion-excerpt {
+    display: block;
+    color: #6c757d;
+    font-size: 0.82rem;
+    white-space: normal;
+}
+.realtime-answer { animation: answer-highlight 1.4s ease-out; }
+@keyframes answer-highlight {
+    from { background-color: #e8f5e9; }
+    to { background-color: #fff; }
+}
+
+/* Layout and answer consistency improvements */
+.sidebar-column { min-width: 0; }
+.sidebar-card { height: auto; align-self: flex-start; width: 100%; }
+.sidebar-column > .sidebar-card + .sidebar-card { margin-top: 0; }
+.answer-card .card-body { padding: 1rem; }
+.answer-card .answer-text { overflow-wrap: anywhere; }
+.pagination-nav { max-width: 100%; }
+.pagination-nav .btn { min-width: 2.25rem; padding: .375rem .55rem; }
+.pagination-ellipsis { color: #6c757d; }
+@media (max-width: 991.98px) { .sidebar-column { margin-top: .5rem; } }
+
+/* Prevent sidebar cards/column from stretching to the height of main content. */
+.sidebar-column { align-self: flex-start !important; height: auto; }
+.sidebar-column .sidebar-card { height: auto !important; min-height: 0; flex: 0 0 auto; }
+.sidebar-column { gap: .75rem !important; }

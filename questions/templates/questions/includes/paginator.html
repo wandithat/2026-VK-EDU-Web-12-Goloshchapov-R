@@ -1,34 +1,15 @@
+{% load pagination_tags %}
 {% if page.has_other_pages %}
-<nav aria-label="Страницы вопросов">
-    <div class="d-flex gap-1 flex-wrap">
-
-        {% if page.has_previous %}
-            <a href="?page={{ page.previous_page_number }}"
-               class="btn btn-light">
-                &laquo;
-            </a>
-        {% endif %}
-
-        {% for page_number in page.paginator.page_range %}
-            {% if page.number == page_number %}
-                <span class="btn btn-dark" aria-current="page">
-                    {{ page_number }}
-                </span>
-            {% else %}
-                <a href="?page={{ page_number }}"
-                   class="btn btn-light">
-                    {{ page_number }}
-                </a>
-            {% endif %}
+<nav aria-label="Страницы ответов" class="pagination-nav">
+    <div class="d-flex align-items-center gap-1 flex-wrap">
+        {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}" class="btn btn-light" aria-label="Предыдущая страница">&laquo;</a>{% endif %}
+        {% compact_page_numbers page as page_numbers %}
+        {% for item in page_numbers %}
+            {% if item == 'ellipsis' %}<span class="pagination-ellipsis px-1" aria-hidden="true">…</span>
+            {% elif item == page.number %}<span class="btn btn-dark" aria-current="page">{{ item }}</span>
+            {% else %}<a href="?page={{ item }}" class="btn btn-light">{{ item }}</a>{% endif %}
         {% endfor %}
-
-        {% if page.has_next %}
-            <a href="?page={{ page.next_page_number }}"
-               class="btn btn-light">
-                &raquo;
-            </a>
-        {% endif %}
-
+        {% if page.has_next %}<a href="?page={{ page.next_page_number }}" class="btn btn-light" aria-label="Следующая страница">&raquo;</a>{% endif %}
     </div>
 </nav>
 {% endif %}

@@ -1,30 +1,29 @@
-<aside class="col-12 col-md-4 d-flex flex-column gap-3">
-
-    <section class="card card-body">
-        <h2 class="h5">Popular Tags</h2>
-
+<aside class="col-12 col-lg-3 d-flex flex-column gap-3 sidebar-column">
+    <section class="card card-body sidebar-card">
+        <h2 class="h5 mb-3">Popular Tags</h2>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{% url 'tag' 'perl' %}" class="text-decoration-none">perl</a>
-            <a href="{% url 'tag' 'python' %}" class="text-decoration-none">python</a>
-            <a href="{% url 'tag' 'technopark' %}" class="text-decoration-none">TechnoPark</a>
-            <a href="{% url 'tag' 'mysql' %}" class="text-decoration-none">MySQL</a>
-            <a href="{% url 'tag' 'django' %}" class="text-decoration-none">django</a>
-            <a href="{% url 'tag' 'mail-ru' %}" class="text-decoration-none">Mail.Ru</a>
-            <a href="{% url 'tag' 'voloshin' %}" class="text-decoration-none">Voloshin</a>
-            <a href="{% url 'tag' 'firefox' %}" class="text-decoration-none">Firefox</a>
+            {% for tag_item in sidebar_popular_tags %}
+                <a href="{% url 'tag' tag_item.name %}" class="badge rounded-pill bg-light text-dark border text-decoration-none sidebar-tag">{{ tag_item.name }}</a>
+            {% empty %}
+                <span class="text-muted small">Пока нет популярных тегов.</span>
+            {% endfor %}
         </div>
     </section>
-
-    <section class="card card-body">
-        <h2 class="h5">Best Members</h2>
-
-        <ul class="list-unstyled d-flex flex-column gap-1 mb-0">
-            <li><a href="#">Mr. Freeman</a></li>
-            <li><a href="#">Dr. House</a></li>
-            <li><a href="#">Bender</a></li>
-            <li><a href="#">Queen Victoria</a></li>
-            <li><a href="#">V. Pupkin</a></li>
+    <section class="card card-body sidebar-card">
+        <h2 class="h5 mb-3">Best Members</h2>
+        <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+            {% for member in sidebar_best_members %}
+                <li class="d-flex align-items-center gap-2">
+                    {% if member.profile.avatar %}
+                        <img src="{{ member.profile.avatar.url }}" alt="" class="rounded-circle sidebar-avatar">
+                    {% else %}
+                        <span class="rounded-circle sidebar-avatar sidebar-avatar-placeholder">{{ member.username|first|upper }}</span>
+                    {% endif %}
+                    <span class="text-truncate">{{ member.profile.nickname|default:member.username }}</span>
+                </li>
+            {% empty %}
+                <li class="text-muted small">Пока нет рейтинга пользователей.</li>
+            {% endfor %}
         </ul>
     </section>
-
 </aside>

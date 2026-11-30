@@ -6,3 +6,11 @@ psycopg[binary]>=3.2
 Faker>=30.0
 Pillow>=10.0
 django-debug-toolbar>=5.0
+
+celery>=5.4,<6
+redis>=5.0,<7
+django-redis>=5.4,<7
+celery-redbeat>=2.2,<3
+requests>=2.32,<3
+PyJWT>=2.9,<3
+packaging>=24.0,<27

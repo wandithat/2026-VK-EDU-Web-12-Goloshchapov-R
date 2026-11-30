@@ -1,0 +1,23 @@
+{
+  "client": {
+    "token": {
+      "hmac_secret_key": "local-centrifugo-token-secret-change-me"
+    },
+    "allowed_origins": ["*"]
+  },
+  "http_api": {
+    "key": "local-centrifugo-api-key"
+  },
+  "channel": {
+    "namespaces": [
+      {
+        "name": "question",
+        "allow_subscribe_for_client": true,
+        "allow_publish_for_client": false,
+        "allow_presence_for_client": false,
+        "allow_history_for_client": false
+      }
+    ]
+  },
+  "log_level": "info"
+}

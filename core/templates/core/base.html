@@ -24,10 +24,11 @@
                 <span class="fs-3 fw-semibold">AskRoman</span>
             </a>
 
-            <form class="header-search d-flex flex-grow-1">
+            <form class="header-search d-flex flex-grow-1 position-relative" role="search" autocomplete="off" action="{% url 'search_suggestions' %}">
                 <div class="input-group">
-                    <input class="form-control" type="search"
-                           placeholder="Search">
+                    <input class="form-control" id="site-search" type="search" name="q"
+                           placeholder="Search" aria-label="Поиск вопросов" aria-autocomplete="list" aria-controls="search-suggestions">
+                    <div class="search-suggestions list-group position-absolute w-100 d-none" id="search-suggestions" role="listbox"></div>
                 </div>
             </form>
 
@@ -65,9 +66,9 @@
     </header>
 
     <div class="container flex-grow-1 my-3">
-        <div class="row g-4">
+        <div class="row g-3 align-items-start">
 
-            <main class="col-12 col-md-8 d-flex flex-column gap-3">
+            <main class="col-12 col-lg-9 d-flex flex-column gap-3">
                 {% if messages %}
                     {% for message in messages %}
                         <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">{{ message }}</div>
@@ -92,6 +93,7 @@
 
     <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'js/askroman.js' %}"></script>
+    <script src="{% static 'js/search.js' %}"></script>
 
     {% block extra_js %}{% endblock %}
 

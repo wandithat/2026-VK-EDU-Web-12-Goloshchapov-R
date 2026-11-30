@@ -1,4 +1,6 @@
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector
 from django.db import models
 from django.db.models import (
     Case,
@@ -131,6 +133,11 @@ class Question(models.Model):
         ordering = ('-created_at',)
         indexes = [
             models.Index(fields=['-created_at', '-id'], name='question_created_idx'),
+            GinIndex(
+                SearchVector('title', weight='A', config='russian')
+                + SearchVector('text', weight='B', config='russian'),
+                name='question_search_gin',
+            ),
         ]
 
     @property

@@ -4,6 +4,7 @@
 {% block title %}{{ question.title }} — AskRoman{% endblock %}
 
 {% block content %}
+<div id="realtime-question" data-question-id="{{ question.pk }}" data-question-author="{{ question.author_id }}" data-current-user="{{ request.user.pk|default:'0' }}" data-current-page="{{ page.number }}"></div>
 <div class="row g-3">
     <div class="col-md-2">
         {% url 'vote_question' question.id as vote_up_url %}
@@ -26,36 +27,15 @@
 
 <div class="gap-line"></div>
 
-<h2 class="h5">Ответы ({{ question.answers_count }})</h2>
+<h2 class="h5" data-answer-count="true" data-count="{{ question.answers_count }}">Ответы ({{ question.answers_count }})</h2>
 
+<div id="answers-list" data-question-id="{{ question.pk }}" data-question-author="{{ question.author_id }}" data-current-user="{{ request.user.pk|default:'0' }}" data-current-page="{{ page.number }}">
 {% for answer in answers %}
-<div class="card" id="answer-{{ answer.pk }}">
-    <div class="card-body">
-        <div class="d-flex align-items-center gap-3 mb-2">
-            {% url 'vote_answer' answer.id as answer_vote_url %}
-            {% include 'questions/includes/vote_widget.html' with rating=answer.rating liked=answer.liked disliked=answer.disliked vote_up_url=answer_vote_url vote_down_url=answer_vote_url author=answer.author %}
-            <div class="d-flex flex-column gap-1 flex-grow-1">
-                <span class="send-time text-muted">от {{ answer.author }} {{ answer.time }}</span>
-                <p class="mb-0">{{ answer.text }}</p>
-                {% if answer.is_correct %}
-                    <span class="badge bg-success align-self-start">Правильный ответ</span>
-                {% elif can_mark_correct %}
-                    <form method="post" action="{% url 'mark_correct' question.id %}" data-correct-answer>
-                        {% csrf_token %}
-                        <input type="hidden" name="answer_id" value="{{ answer.pk }}">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="correct-answer-{{ answer.pk }}" data-submit-on-change>
-                            <label class="form-check-label" for="correct-answer-{{ answer.pk }}">Правильный ответ</label>
-                        </div>
-                    </form>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
+    {% include 'questions/includes/answer_card.html' with answer=answer question=question can_mark_correct=can_mark_correct %}
 {% empty %}
-<p class="text-muted">Пока нет ответов.</p>
+<p class="text-muted" id="no-answers">Пока нет ответов.</p>
 {% endfor %}
+</div>
 
 {% include 'questions/includes/paginator.html' %}
 
@@ -79,4 +59,9 @@
     </div>
     <button type="button" class="btn btn-primary" disabled title="Войдите, чтобы добавить ответ">Submit Answer</button>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/centrifuge@5/dist/centrifuge.min.js"></script>
+<script src="{% static 'js/centrifugo.js' %}"></script>
 {% endblock %}
